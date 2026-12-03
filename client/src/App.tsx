@@ -47,17 +47,22 @@ function AppShell() {
 }
 
 export function App() {
-  const { setUser, setServerStatus } = useStudioStore();
+  const { setUser, setServerStatus, setProviderId } = useStudioStore();
 
   useEffect(() => {
     fetchServerStatus()
-      .then((res) => setServerStatus(res))
+      .then((res) => {
+        setServerStatus(res);
+        if (!res.decartConfigured) {
+          setProviderId("mediapipe-fit");
+        }
+      })
       .catch(() => setServerStatus(null));
 
     fetchCurrentUser()
       .then((res) => setUser(res.user))
       .catch(() => setUser(null));
-  }, [setServerStatus, setUser]);
+  }, [setProviderId, setServerStatus, setUser]);
 
   return (
     <BrowserRouter>

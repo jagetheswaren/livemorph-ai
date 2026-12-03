@@ -64,6 +64,7 @@ export function TryOn() {
   const outputVideoRef = useRef<HTMLVideoElement | null>(null);
   const garmentFileRef = useRef<HTMLInputElement | null>(null);
   const photoFitFileRef = useRef<HTMLInputElement | null>(null);
+  const videoUploadRef = useRef<HTMLInputElement | null>(null);
 
   const [compareOpen, setCompareOpen] = useState(false);
   const [autoMode, setAutoMode] = useState(false);
@@ -333,6 +334,26 @@ export function TryOn() {
         </div>
       )}
 
+      {/* Hidden Video Upload for no-camera live AR/AI testing */}
+      <input
+        id="tryon-video-upload"
+        name="tryonVideoUpload"
+        ref={videoUploadRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime,video/*"
+        className="hidden"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          setConsentAccepted(true);
+          const stream = await camera.startUploadedVideo(f);
+          if (stream) {
+            await morph.startSession(stream);
+          }
+        }}
+      />
+
       {/* Hidden Photo Upload for AI Photo Fit when camera is off */}
       <input
         id="tryon-photo-fit-upload"
@@ -443,11 +464,15 @@ export function TryOn() {
           <div className="flex items-start gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
             <div>
-              <div>{photoFitError || morph.sessionError || camera.error}</div>
-              {!serverStatus?.decartConfigured && (
+              <div className="font-medium">{photoFitError || morph.sessionError || camera.error}</div>
+              {camera.error && (
                 <div className="mt-1 text-[11px] text-red-700">
-                  No Decart key? Try free{" "}
-                  <strong>AR Body/Face Fit (Local MediaPipe)</strong> or configure{" "}
+                  Tip: Click the camera/lock icon in your browser address bar → Allow Camera, and check Windows Settings → Privacy & security → Camera. Or test right away without a camera using <strong>Upload Video</strong> or <strong>Try on Photo</strong>.
+                </div>
+              )}
+              {!camera.error && !serverStatus?.decartConfigured && (
+                <div className="mt-1 text-[11px] text-red-700">
+                  No Decart key? Use free <strong>AR Body/Face Fit (Local MediaPipe)</strong> or configure{" "}
                   <code className="font-mono-tech">FAL_KEY</code> /{" "}
                   <code className="font-mono-tech">REPLICATE_API_TOKEN</code> in{" "}
                   <Link to="/settings" className="underline font-medium">
@@ -459,24 +484,45 @@ export function TryOn() {
             </div>
           </div>
 
-          {morph.sessionError && providerId === "decart" && (
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => void handleSwitchProviderAndStart("mediapipe-fit")}
-                className="rounded border border-[#2563eb] bg-white px-3 py-1.5 text-xs font-medium text-[#2563eb] hover:bg-blue-50"
-              >
-                Use AR Body/Face Fit (Free)
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSwitchProviderAndStart("local-shader")}
-                className="rounded border border-[#e4e4e7] bg-white px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#fafafa]"
-              >
-                Preview only, no clothing
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap gap-1.5">
+            {camera.error && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => videoUploadRef.current?.click()}
+                  className="rounded border border-[#e4e4e7] bg-white px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#fafafa]"
+                >
+                  Upload Video Instead
+                </button>
+                <button
+                  type="button"
+                  onClick={() => photoFitFileRef.current?.click()}
+                  className="rounded border border-[#2563eb] bg-white px-3 py-1.5 text-xs font-medium text-[#2563eb] hover:bg-blue-50"
+                >
+                  Try on Photo
+                </button>
+              </>
+            )}
+
+            {morph.sessionError && providerId === "decart" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleSwitchProviderAndStart("mediapipe-fit")}
+                  className="rounded border border-[#2563eb] bg-white px-3 py-1.5 text-xs font-medium text-[#2563eb] hover:bg-blue-50"
+                >
+                  Use AR Body/Face Fit (Free)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSwitchProviderAndStart("local-shader")}
+                  className="rounded border border-[#e4e4e7] bg-white px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#fafafa]"
+                >
+                  Preview only, no clothing
+                </button>
+              </>
+            )}
+          </div>
         </div>
       )}
 
@@ -534,6 +580,14 @@ export function TryOn() {
                 >
                   <Camera className="h-3.5 w-3.5" />
                   {camera.isLoading ? "Starting Camera..." : "Enable Camera"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => videoUploadRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#e4e4e7] bg-white px-4 py-2 text-xs font-medium text-[#111111] hover:bg-[#fafafa]"
+                >
+                  <Upload className="h-3.5 w-3.5 text-[#52525b]" />
+                  Upload Video
                 </button>
                 <button
                   type="button"
