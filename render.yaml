@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: livemorph-ai-server
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npm run build --workspace=shared && npm run build --workspace=server
+    startCommand: npm run start --workspace=server
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5001
+      - key: MAX_SESSION_SECONDS
+        value: 120
+      - key: DAILY_BUDGET_SECONDS
+        value: 600
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DECART_API_KEY
+        sync: false
+      - key: MONGO_URI
+        sync: false

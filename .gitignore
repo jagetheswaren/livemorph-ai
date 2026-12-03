@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+shared/node_modules/
+
+# Environment
+.env
+.env.local
+client/.env
+client/.env.local
+server/.env
+
+# Build outputs
+dist/
+client/dist/
+server/dist/
+shared/dist/
+*.tsbuildinfo
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

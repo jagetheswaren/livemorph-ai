@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --lm-bg: #ffffff;
+    --lm-surface: #fafafa;
+    --lm-ink: #111111;
+    --lm-muted: #52525b;
+    --lm-border: #e4e4e7;
+    --lm-accent: #2563eb;
+
+    --atelier-bg: #ffffff;
+    --atelier-surface: #fafafa;
+    --atelier-surface-2: #f4f4f5;
+    --atelier-ink: #111111;
+    --atelier-muted: #52525b;
+    --atelier-line: #e4e4e7;
+    --atelier-accent: #2563eb;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--lm-bg);
+    color: var(--lm-ink);
+    font-family: var(--font-sans);
+  }
+}
+
+.font-display {
+  font-family: var(--font-sans);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 4px;
+  background: #e4e4e7;
+  outline: none;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: #111111;
+  border: 1px solid #ffffff;
+  cursor: pointer;
+}
