@@ -57,10 +57,18 @@ export function Navbar() {
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded border border-[#e4e4e7] bg-[#fafafa] px-2 py-1 text-[11px] font-mono-tech text-[#111111]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  providerId === "decart" ? "bg-[#2563eb]" : "bg-amber-500"
+                  providerId === "decart"
+                    ? "bg-[#2563eb]"
+                    : providerId === "mediapipe-fit"
+                    ? "bg-emerald-600"
+                    : "bg-amber-500"
                 }`}
               />
-              {providerId === "decart" ? "Live AI" : "Preview only, no clothing"}
+              {providerId === "decart"
+                ? "Live AI"
+                : providerId === "mediapipe-fit"
+                ? "AR Fit (Local)"
+                : "Preview only, no clothing"}
             </span>
           )}
 

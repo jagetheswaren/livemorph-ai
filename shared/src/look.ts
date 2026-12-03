@@ -53,6 +53,7 @@ export interface ResolvedLook {
   prompt: string;
   enhance: boolean;
   referenceImageDataUrl?: string;
+  garmentCategory?: "dress" | "top" | "jacket" | "headwear" | "eyewear";
   intensity: number;
   shaderParams: ShaderParams;
 }

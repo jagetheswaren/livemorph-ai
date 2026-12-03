@@ -22,7 +22,7 @@ export type DirectorRequest = z.infer<typeof DirectorRequestSchema>;
 export const SaveProjectSchema = z.object({
   title: z.string().min(1).max(100),
   stack: MorphStackSchema,
-  providerUsed: z.enum(["decart", "local-shader"]).default("local-shader"),
+  providerUsed: z.enum(["decart", "mediapipe-fit", "local-shader"]).default("mediapipe-fit"),
   notes: z.string().max(500).optional(),
   durationSeconds: z.number().min(0).max(3600).default(0),
 });

@@ -1,6 +1,6 @@
 import type { ResolvedLook } from "@livemorph/shared";
 
-export type ProviderId = "decart" | "local-shader";
+export type ProviderId = "decart" | "mediapipe-fit" | "local-shader";
 
 export type SessionStatus =
   | "idle"

@@ -5,7 +5,7 @@ export interface ProjectDoc {
   userId?: string;
   title: string;
   stack: MorphStack;
-  providerUsed: "decart" | "local-shader";
+  providerUsed: "decart" | "mediapipe-fit" | "local-shader";
   durationSeconds: number;
   notes?: string;
   createdAt: Date;
@@ -18,8 +18,8 @@ const ProjectSchema = new Schema<ProjectDoc>(
     stack: { type: Schema.Types.Mixed, required: true },
     providerUsed: {
       type: String,
-      enum: ["decart", "local-shader"],
-      default: "local-shader",
+      enum: ["decart", "mediapipe-fit", "local-shader"],
+      default: "mediapipe-fit",
     },
     durationSeconds: { type: Number, default: 0 },
     notes: { type: String },

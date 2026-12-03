@@ -209,6 +209,7 @@ export function RecordBar({
           className="rounded border border-[#e4e4e7] bg-white px-2.5 py-1.5 text-xs text-[#111111] outline-none disabled:opacity-50"
         >
           <option value="decart">Live AI (Decart)</option>
+          <option value="mediapipe-fit">AR Body/Face Fit (Local Free)</option>
           <option value="local-shader">Preview only, no clothing</option>
         </select>
 

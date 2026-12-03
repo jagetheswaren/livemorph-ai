@@ -14,7 +14,7 @@ export interface MemoryProject {
   userId?: string;
   title: string;
   stack: MorphStack;
-  providerUsed: "decart" | "local-shader";
+  providerUsed: "decart" | "mediapipe-fit" | "local-shader";
   durationSeconds: number;
   notes?: string;
   createdAt: string;

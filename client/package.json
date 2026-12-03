@@ -12,6 +12,7 @@
   "dependencies": {
     "@decartai/sdk": "^0.2.14",
     "@livemorph/shared": "*",
+    "@mediapipe/tasks-vision": "^1.2.3",
     "framer-motion": "^12.4.10",
     "lucide-react": "^0.479.0",
     "react": "^19.0.0",

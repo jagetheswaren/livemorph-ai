@@ -13,6 +13,7 @@ import remixRoutes from "./routes/remixRoutes.js";
 import garmentRoutes from "./routes/garmentRoutes.js";
 import mirrorRoutes from "./routes/mirrorRoutes.js";
 import jobRoutes from "./routes/jobRoutes.js";
+import tryonRoutes from "./routes/tryonRoutes.js";
 
 const app = express();
 
@@ -31,6 +32,9 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     decartConfigured: Boolean(env.decartApiKey),
+    falConfigured: Boolean(env.falKey),
+    replicateConfigured: Boolean(env.replicateToken),
+    hfConfigured: Boolean(env.hfToken),
     llmConfigured: Boolean(env.openAiApiKey),
     mongoConnected: isMongoConnected(),
     dailyBudgetSeconds: env.dailyBudgetSeconds,
@@ -45,6 +49,7 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/remixes", remixRoutes);
 app.use("/api/garments", garmentRoutes);
 app.use("/api/mirror", mirrorRoutes);
+app.use("/api/tryon", tryonRoutes);
 
 app.use(errorHandler);
 

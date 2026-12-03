@@ -15,6 +15,9 @@ import {
   Download,
   AlertCircle,
   Upload,
+  Sparkles,
+  Loader2,
+  X,
 } from "lucide-react";
 import { useCamera } from "../hooks/useCamera";
 import { useMorphSession } from "../hooks/useMorphSession";
@@ -22,10 +25,16 @@ import { useRecorder } from "../hooks/useRecorder";
 import { usePersonDetector } from "../hooks/usePersonDetector";
 import { useStudioStore } from "../store/studio";
 import { checkGarmentFile } from "../utils/garmentChecker";
-import { fetchGarments, saveGarment } from "../services/api";
+import {
+  fetchGarments,
+  generateSnapshotTryOn,
+  saveGarment,
+} from "../services/api";
+import type { ProviderId } from "../providers/types";
 
 function getAllowedParentOrigins(): string[] {
-  const configured = (import.meta.env.VITE_ALLOWED_EMBED_ORIGINS as string | undefined) ?? "";
+  const configured =
+    (import.meta.env.VITE_ALLOWED_EMBED_ORIGINS as string | undefined) ?? "";
   const list = configured
     .split(",")
     .map((s) => s.trim())
@@ -36,6 +45,17 @@ function getAllowedParentOrigins(): string[] {
   return list;
 }
 
+function captureVideoFrameAsDataUrl(video: HTMLVideoElement): string | null {
+  if (video.readyState < 2) return null;
+  const c = document.createElement("canvas");
+  c.width = video.videoWidth || 720;
+  c.height = video.videoHeight || 720;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+
 export function TryOn() {
   const [searchParams] = useSearchParams();
   const isWidget = searchParams.get("widget") === "1";
@@ -43,12 +63,21 @@ export function TryOn() {
   const originalVideoRef = useRef<HTMLVideoElement | null>(null);
   const outputVideoRef = useRef<HTMLVideoElement | null>(null);
   const garmentFileRef = useRef<HTMLInputElement | null>(null);
+  const photoFitFileRef = useRef<HTMLInputElement | null>(null);
 
   const [compareOpen, setCompareOpen] = useState(false);
   const [autoMode, setAutoMode] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [garmentWarnings, setGarmentWarnings] = useState<string[]>([]);
   const [garmentError, setGarmentError] = useState<string | null>(null);
+
+  // Alternative Snapshot Generative AI Fit state (fal.ai / Replicate / HF Space)
+  const [photoFitLoading, setPhotoFitLoading] = useState(false);
+  const [photoFitError, setPhotoFitError] = useState<string | null>(null);
+  const [photoFitResult, setPhotoFitResult] = useState<{
+    imageUrl: string;
+    provider: string;
+  } | null>(null);
 
   const {
     garments,
@@ -153,7 +182,7 @@ export function TryOn() {
 
       if (providerId === "decart" && serverStatus && !serverStatus.decartConfigured) {
         morph.setSessionError(
-          "DECART_API_KEY is missing in server/.env. Real virtual clothing requires a Decart API key with credits, or switch to Preview only, no clothing below."
+          "DECART_API_KEY is missing in server/.env. You can use free AR Body/Face Fit (Local MediaPipe), AI Photo Fit (fal.ai / Replicate / HF), or Preview only, no clothing."
         );
         return;
       }
@@ -168,14 +197,47 @@ export function TryOn() {
     camera.stopInput();
   }, [camera, morph]);
 
-  const handleUsePreviewOnly = async () => {
-    setProviderId("local-shader");
+  const handleSwitchProviderAndStart = async (nextProvider: ProviderId) => {
+    setProviderId(nextProvider);
     morph.setSessionError(null);
     const stream = camera.stream ?? (await camera.startCamera());
     if (!stream) return;
     queueMicrotask(() => {
       void morph.startSession(stream);
     });
+  };
+
+  const handleRunPhotoFit = async (personImageDataUrl: string) => {
+    const targetGarment = activeGarment ?? BUILTIN_GARMENTS[0];
+    setPhotoFitError(null);
+    setPhotoFitLoading(true);
+    try {
+      const res = await generateSnapshotTryOn({
+        personImageDataUrl,
+        garmentImageDataUrl: targetGarment.imageDataUrl,
+        category: targetGarment.category,
+        prompt: targetGarment.prompt,
+      });
+      setPhotoFitResult(res);
+    } catch (err) {
+      setPhotoFitError(
+        err instanceof Error ? err.message : "Snapshot AI try-on failed."
+      );
+    } finally {
+      setPhotoFitLoading(false);
+    }
+  };
+
+  const handlePhotoFitClick = () => {
+    setPhotoFitError(null);
+    if (camera.stream && outputVideoRef.current) {
+      const frame = captureVideoFrameAsDataUrl(outputVideoRef.current);
+      if (frame) {
+        void handleRunPhotoFit(frame);
+        return;
+      }
+    }
+    photoFitFileRef.current?.click();
   };
 
   const handleUploadGarment = async (file: File) => {
@@ -237,13 +299,13 @@ export function TryOn() {
     onLeaveFrame: handleLeaveFrame,
   });
 
-  const displayGarments = garments.length > 0 ? garments.slice(0, 6) : BUILTIN_GARMENTS.slice(0, 6);
+  const displayGarments =
+    garments.length > 0 ? garments.slice(0, 6) : BUILTIN_GARMENTS.slice(0, 6);
   const mm = String(Math.floor(sessionElapsedSeconds / 60)).padStart(2, "0");
   const ss = String(sessionElapsedSeconds % 60).padStart(2, "0");
 
   return (
     <div className={`mx-auto max-w-5xl px-4 ${isWidget ? "py-3" : "py-6"}`}>
-      {/* Minimal Header */}
       {!isWidget && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -251,7 +313,8 @@ export function TryOn() {
               Virtual Try-On
             </h1>
             <p className="text-xs text-[#52525b]">
-              Pick a garment and click <strong>Try on</strong> to open your camera and see it live.
+              Pick a garment and click <strong>Try on</strong>, or use free{" "}
+              <strong>AR Body/Face Fit</strong> or <strong>AI Photo Fit</strong>.
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs font-mono-tech text-[#52525b]">
@@ -260,11 +323,37 @@ export function TryOn() {
             </span>
             <span>·</span>
             <span>
-              {providerId === "decart" ? `$${sessionCostUsd.toFixed(2)}` : "$0.00 (Preview only)"}
+              {providerId === "decart"
+                ? `$${sessionCostUsd.toFixed(2)}`
+                : providerId === "mediapipe-fit"
+                ? "$0.00 (Local AR Fit)"
+                : "$0.00 (Preview only)"}
             </span>
           </div>
         </div>
       )}
+
+      {/* Hidden Photo Upload for AI Photo Fit when camera is off */}
+      <input
+        id="tryon-photo-fit-upload"
+        name="photoFitUpload"
+        ref={photoFitFileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === "string") {
+              void handleRunPhotoFit(reader.result);
+            }
+          };
+          reader.readAsDataURL(f);
+          e.target.value = "";
+        }}
+      />
 
       {/* Garment Row */}
       <div className="mb-4 rounded border border-[#e4e4e7] bg-[#fafafa] p-3">
@@ -349,33 +438,44 @@ export function TryOn() {
       </div>
 
       {/* Error / Fallback Banner */}
-      {(morph.sessionError || camera.error) && (
+      {(morph.sessionError || camera.error || photoFitError) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
             <div>
-              <div>{morph.sessionError || camera.error}</div>
+              <div>{photoFitError || morph.sessionError || camera.error}</div>
               {!serverStatus?.decartConfigured && (
                 <div className="mt-1 text-[11px] text-red-700">
-                  Add <code className="font-mono-tech">DECART_API_KEY</code> to{" "}
-                  <code className="font-mono-tech">server/.env</code> and sign in at{" "}
-                  <Link to="/auth" className="underline font-medium">
-                    Sign In
-                  </Link>{" "}
-                  for real clothing try-on.
+                  No Decart key? Try free{" "}
+                  <strong>AR Body/Face Fit (Local MediaPipe)</strong> or configure{" "}
+                  <code className="font-mono-tech">FAL_KEY</code> /{" "}
+                  <code className="font-mono-tech">REPLICATE_API_TOKEN</code> in{" "}
+                  <Link to="/settings" className="underline font-medium">
+                    Settings
+                  </Link>
+                  .
                 </div>
               )}
             </div>
           </div>
 
           {morph.sessionError && providerId === "decart" && (
-            <button
-              type="button"
-              onClick={() => void handleUsePreviewOnly()}
-              className="rounded border border-[#e4e4e7] bg-white px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#fafafa]"
-            >
-              Preview only, no clothing
-            </button>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleSwitchProviderAndStart("mediapipe-fit")}
+                className="rounded border border-[#2563eb] bg-white px-3 py-1.5 text-xs font-medium text-[#2563eb] hover:bg-blue-50"
+              >
+                Use AR Body/Face Fit (Free)
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSwitchProviderAndStart("local-shader")}
+                className="rounded border border-[#e4e4e7] bg-white px-3 py-1.5 text-xs font-medium text-[#111111] hover:bg-[#fafafa]"
+              >
+                Preview only, no clothing
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -387,13 +487,18 @@ export function TryOn() {
             <span className="font-medium text-[#111111]">
               {providerId === "decart"
                 ? "Decart Live Try-On (lucy-vton-latest)"
+                : providerId === "mediapipe-fit"
+                ? "AR Body/Face Fit (Local MediaPipe, Free)"
                 : "Preview only, no clothing (WebGL shader)"}
             </span>
             <span className="text-[#52525b]">· {sessionDetail}</span>
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="tryon-auto-connect" className="inline-flex items-center gap-1.5 text-xs text-[#52525b] cursor-pointer">
+            <label
+              htmlFor="tryon-auto-connect"
+              className="inline-flex items-center gap-1.5 text-xs text-[#52525b] cursor-pointer"
+            >
               <input
                 id="tryon-auto-connect"
                 name="autoConnect"
@@ -411,26 +516,39 @@ export function TryOn() {
           {!camera.stream ? (
             <div className="max-w-md px-6 py-10 text-center">
               <Camera className="mx-auto mb-3 h-7 w-7 text-[#52525b]" />
-              <p className="text-sm font-medium text-[#111111]">
-                Camera is off
-              </p>
+              <p className="text-sm font-medium text-[#111111]">Camera is off</p>
               <p className="mt-1 text-xs text-[#52525b]">
                 {consentAccepted
-                  ? "Click Enable Camera or Try on above."
-                  : "Privacy notice: live camera frames are sent to the selected AI provider only during an active session. Nothing is stored unless you save a clip."}
+                  ? "Click Enable Camera, Try on above, or test AI Photo Fit with an uploaded photo."
+                  : "Privacy notice: live camera frames stay local in MediaPipe AR Fit or go to the selected AI provider only during an active session."}
               </p>
-              <button
-                type="button"
-                disabled={camera.isLoading}
-                onClick={() => {
-                  setConsentAccepted(true);
-                  void camera.startCamera();
-                }}
-                className="mt-4 inline-flex items-center gap-1.5 rounded bg-[#2563eb] px-4 py-2 text-xs font-medium text-white hover:bg-[#1d4ed8] disabled:opacity-50"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                {camera.isLoading ? "Starting Camera..." : "Enable Camera"}
-              </button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  disabled={camera.isLoading}
+                  onClick={() => {
+                    setConsentAccepted(true);
+                    void camera.startCamera();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded bg-[#2563eb] px-4 py-2 text-xs font-medium text-white hover:bg-[#1d4ed8] disabled:opacity-50"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  {camera.isLoading ? "Starting Camera..." : "Enable Camera"}
+                </button>
+                <button
+                  type="button"
+                  disabled={photoFitLoading}
+                  onClick={() => photoFitFileRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#e4e4e7] bg-white px-4 py-2 text-xs font-medium text-[#111111] hover:bg-[#fafafa] disabled:opacity-50"
+                >
+                  {photoFitLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-[#2563eb]" />
+                  )}
+                  Try on Photo (No Camera)
+                </button>
+              </div>
             </div>
           ) : compareOpen ? (
             <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-2 p-2 bg-[#f4f4f5]">
@@ -458,8 +576,10 @@ export function TryOn() {
                   {morph.outputStream
                     ? providerId === "decart"
                       ? "Try-On AI"
+                      : providerId === "mediapipe-fit"
+                      ? "AR Body/Face Fit (Local)"
                       : "Preview only, no clothing"
-                    : "Awaiting AI stream"}
+                    : "Awaiting output"}
                 </span>
               </div>
             </div>
@@ -475,14 +595,18 @@ export function TryOn() {
               {activeGarment && (
                 <div className="absolute left-3 top-3 rounded border border-[#e4e4e7] bg-white/95 px-2.5 py-1 text-xs font-medium text-[#111111]">
                   {activeGarment.name}
-                  {providerId === "local-shader" && " · Preview only, no clothing"}
+                  {providerId === "local-shader"
+                    ? " · Preview only, no clothing"
+                    : providerId === "mediapipe-fit"
+                    ? " · Local AR Landmark Fit"
+                    : ""}
                 </div>
               )}
             </div>
           )}
         </div>
 
-        {/* Minimal Bottom Controls: Stop, Compare, Snapshot, Record, Last 10s */}
+        {/* Minimal Bottom Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e4e4e7] bg-white px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -521,6 +645,21 @@ export function TryOn() {
 
             <button
               type="button"
+              disabled={photoFitLoading}
+              onClick={handlePhotoFitClick}
+              title="Generate realistic AI garment fit on current frame or uploaded photo (fal / Replicate / HF)"
+              className="inline-flex items-center gap-1 rounded border border-[#2563eb] bg-white px-3 py-1.5 text-xs font-medium text-[#2563eb] hover:bg-blue-50 disabled:opacity-40"
+            >
+              {photoFitLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              AI Photo Fit
+            </button>
+
+            <button
+              type="button"
               disabled={!morph.outputStream}
               onClick={() =>
                 recorder.isRecording
@@ -550,7 +689,9 @@ export function TryOn() {
             {recorder.lastClip && (
               <button
                 type="button"
-                onClick={() => recorder.lastClip && recorder.downloadClip(recorder.lastClip)}
+                onClick={() =>
+                  recorder.lastClip && recorder.downloadClip(recorder.lastClip)
+                }
                 className="inline-flex items-center gap-1 rounded border border-[#2563eb] bg-white px-3 py-1.5 text-xs font-medium text-[#2563eb] hover:bg-blue-50"
               >
                 <Download className="h-3.5 w-3.5" />
@@ -565,14 +706,64 @@ export function TryOn() {
             aria-label="Try-On Provider"
             value={providerId}
             disabled={sessionStatus === "live"}
-            onChange={(e) => setProviderId(e.target.value as "decart" | "local-shader")}
+            onChange={(e) => setProviderId(e.target.value as ProviderId)}
             className="rounded border border-[#e4e4e7] bg-white px-2.5 py-1.5 text-xs text-[#111111] disabled:opacity-50"
           >
             <option value="decart">Live AI (Decart Try-On)</option>
+            <option value="mediapipe-fit">AR Body/Face Fit (Local Free)</option>
             <option value="local-shader">Preview only, no clothing</option>
           </select>
         </div>
       </div>
+
+      {/* AI Photo Fit Result Modal */}
+      {photoFitResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-xl rounded border border-[#e4e4e7] bg-white p-4 text-[#111111]">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold">AI Photo Fit Result</h3>
+                <p className="text-[11px] font-mono-tech text-[#52525b]">
+                  Provider: {photoFitResult.provider}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhotoFitResult(null)}
+                className="rounded p-1 text-[#52525b] hover:text-[#111111]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <img
+              src={photoFitResult.imageUrl}
+              alt="AI Try-On Result"
+              className="max-h-[65vh] w-full rounded border border-[#e4e4e7] object-contain bg-[#fafafa]"
+            />
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPhotoFitResult(null)}
+                className="rounded border border-[#e4e4e7] px-3.5 py-1.5 text-xs"
+              >
+                Close
+              </button>
+              <a
+                href={photoFitResult.imageUrl}
+                download={`livemorph-fit-${Date.now()}.png`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded bg-[#2563eb] px-3.5 py-1.5 text-xs font-medium text-white"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Save Result
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

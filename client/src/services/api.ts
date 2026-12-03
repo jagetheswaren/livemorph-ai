@@ -33,6 +33,9 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
 export interface ServerStatusResponse {
   ok: boolean;
   decartConfigured: boolean;
+  falConfigured?: boolean;
+  replicateConfigured?: boolean;
+  hfConfigured?: boolean;
   llmConfigured: boolean;
   mongoConnected: boolean;
   dailyBudgetSeconds: number;
@@ -194,4 +197,17 @@ export function getVideoJobStatus(jobId: string) {
 
 export function getVideoJobResultUrl(jobId: string) {
   return `${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/result`;
+}
+
+export function generateSnapshotTryOn(payload: {
+  personImageDataUrl: string;
+  garmentImageDataUrl: string;
+  category: "dress" | "top" | "jacket" | "headwear" | "eyewear";
+  prompt: string;
+  preferredBackend?: "auto" | "fal" | "replicate" | "hf";
+}) {
+  return jsonFetch<{ imageUrl: string; provider: string }>("/api/tryon/snapshot", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

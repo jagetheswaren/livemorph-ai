@@ -12,7 +12,11 @@ LiveMorph lets shoppers and creators open their camera, try on dresses, tops, ja
 - **Embeddable Storefront Widget (`/widget.js` & `/embed`):** Tiny async JavaScript snippet (`< 4 KB`) that adds a `"Try on"` button to product cards, inherits host fonts without touching host CSS, opens an isolated try-on `<iframe>`, and passes garment URLs via origin-validated `postMessage`.
 - **Garment Library & Quality Checker (`/garments`):** Upload custom clothing images (`PNG`, `JPG`, `WEBP`, up to `5 MB`) with automated checks for minimum `512×512` resolution and clean light backgrounds.
 - **Advanced Studio (`/studio`, `/explore`, `/projects`, `/mirror`, `/remote`):** Layered 3-slot **Morph Stack**, **LiveMorph Director** (text + voice + 5-second preview), **Prompt Copilot**, **Scene Remixes**, **Two-Device Mirror Pairing**, and async **Decart Video Job Queue**.
-- **Honest Preview Mode:** When no `DECART_API_KEY` or credits are configured, the WebGL shader fallback runs locally at zero cost and is explicitly labeled **`Preview only, no clothing`**.
+- **Multi-Provider Try-On Architecture (Zero Lock-In):**
+  1. **Decart Live AI (`lucy-vton-latest` / `lucy-2.6`):** Real-time WebRTC generative clothing drape & world restyle (requires `DECART_API_KEY`).
+  2. **AR Body/Face Fit (`mediapipe-fit` — 100% Free, Zero API Key):** Real-time 30 FPS browser pose & face landmark tracking via `@mediapipe/tasks-vision` (`PoseLandmarker` + `FaceLandmarker`) that aligns white-background dresses, jackets, tops, eyewear, and headwear to your shoulders, torso, and face live.
+  3. **AI Photo Fit (`POST /api/tryon/snapshot`):** Photorealistic single-frame virtual try-on using `FAL_KEY` (`fal-ai/fashn/tryon/v1.6`), `REPLICATE_API_TOKEN` (`cuuupid/idm-vton`), or `HF_TOKEN` / public `yisol/IDM-VTON` Hugging Face Space.
+  4. **Local Shader Preview (`local-shader`):** Zero-cost WebGL color/filter preview explicitly labeled **`Preview only, no clothing`**.
 
 ---
 
@@ -56,6 +60,9 @@ CLIENT_ORIGIN=http://localhost:5173
 MONGO_URI=mongodb://127.0.0.1:27017/livemorph
 JWT_SECRET=replace-with-strong-secret
 DECART_API_KEY=your_private_decart_api_key
+FAL_KEY=
+REPLICATE_API_TOKEN=
+HF_TOKEN=
 OPENAI_API_KEY=
 MAX_SESSION_SECONDS=120
 DAILY_BUDGET_SECONDS=600

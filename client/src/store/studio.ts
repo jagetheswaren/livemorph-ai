@@ -63,6 +63,9 @@ interface StudioState {
   user: AuthUser | null;
   serverStatus: {
     decartConfigured: boolean;
+    falConfigured?: boolean;
+    replicateConfigured?: boolean;
+    hfConfigured?: boolean;
     llmConfigured: boolean;
     mongoConnected: boolean;
     dailyBudgetSeconds: number;
@@ -292,6 +295,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         prompt,
         enhance: enhancePrompt,
         referenceImageDataUrl: referenceImageDataUrl ?? activeGarment.imageDataUrl,
+        garmentCategory: activeGarment.category,
         intensity: shaderParams.intensity,
         shaderParams: {
           ...shaderParams,

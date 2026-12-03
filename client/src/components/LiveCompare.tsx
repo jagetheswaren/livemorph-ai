@@ -144,7 +144,11 @@ export function LiveCompare({
                   : "bg-[#a1a1aa]"
               }`}
             />
-            {providerId === "decart" ? "Live AI · Decart" : "Preview only, no clothing"}
+            {providerId === "decart"
+              ? "Live AI · Decart"
+              : providerId === "mediapipe-fit"
+              ? "AR Body/Face Fit (Local)"
+              : "Preview only, no clothing"}
           </span>
           <span className="hidden sm:inline truncate text-xs text-[#52525b]">
             {sessionDetail}
@@ -226,7 +230,11 @@ export function LiveCompare({
             <Shirt className="h-3.5 w-3.5 text-[#2563eb]" />
             <span>
               <strong>{activeGarment.name}</strong>
-              {providerId === "local-shader" && " · Preview only, no clothing"}
+              {providerId === "local-shader"
+                ? " · Preview only, no clothing"
+                : providerId === "mediapipe-fit"
+                ? " · Local AR Landmark Fit"
+                : ""}
             </span>
           </div>
         )}
@@ -300,7 +308,11 @@ export function LiveCompare({
               />
               <video ref={outputVideoRef} autoPlay playsInline muted className="hidden" />
               <span className="absolute left-2 top-2 rounded bg-white/90 px-2 py-0.5 text-[10px] font-medium uppercase text-[#111111]">
-                {providerId === "decart" ? "AI Transformed" : "Preview only, no clothing"}
+                {providerId === "decart"
+                  ? "AI Transformed"
+                  : providerId === "mediapipe-fit"
+                  ? "AR Body/Face Fit (Local)"
+                  : "Preview only, no clothing"}
               </span>
               {!outputStream && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs text-white">
@@ -371,6 +383,8 @@ export function LiveCompare({
                   {outputStream
                     ? providerId === "decart"
                       ? "Decart Live AI"
+                      : providerId === "mediapipe-fit"
+                      ? "AR Fit (Local)"
                       : "Preview only, no clothing"
                     : "Awaiting Output"}
                 </span>
